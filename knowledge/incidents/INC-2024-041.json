@@ -1,0 +1,15 @@
+{
+  "incident_id": "INC-2024-041",
+  "title": "OutOfMemoryError in payments-api due to GC pressure",
+  "date": "2024-08-22",
+  "service": "payments-api",
+  "error_signals": ["OutOfMemoryError", "GC overhead", "heap", "memory", "JVM"],
+  "description": "The payments-api JVM exhausted heap space due to a memory leak in the request caching layer. GC cycles were taking >90% of CPU, causing service degradation.",
+  "root_cause": "An unbounded cache in PaymentMethodResolver was retaining references to completed payment sessions. Under load, this caused heap exhaustion within ~4 hours.",
+  "resolution": {
+    "type": "service_restart",
+    "service": "{{extract:service}}",
+    "notes": "Graceful restart reclaims heap. Cache is rebuilt on warmup. Monitor heap for 15 minutes post-restart."
+  },
+  "tags": ["memory", "GC", "heap", "OOM", "JVM", "cache"]
+}

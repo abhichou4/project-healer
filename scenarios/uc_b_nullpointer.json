@@ -1,0 +1,11 @@
+{
+  "incident_id": "INC-DEMO-002",
+  "service": "order-service",
+  "environment": "staging",
+  "severity": "SEV-2",
+  "error_type": "NullPointerException",
+  "message": "java.lang.NullPointerException at com.example.OrderService.processOrder(OrderService.java:142)",
+  "stack_trace": "java.lang.NullPointerException\n  at com.example.OrderService.processOrder(OrderService.java:142)\n  at com.example.OrderController.createOrder(OrderController.java:67)\n  at sun.reflect.NativeMethodAccessorImpl.invoke0(Native Method)",
+  "repository": "abhichou4/healer-demo-app",
+  "timestamp": "2026-05-08T14:35:00Z"
+}

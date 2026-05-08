@@ -1,0 +1,15 @@
+{
+  "incident_id": "INC-2023-117",
+  "title": "Database connection pool exhaustion — order-service",
+  "date": "2023-12-05",
+  "service": "order-service",
+  "error_signals": ["ConnectionRefusedException", "TimeoutException", "connection pool", "database", "JDBC"],
+  "description": "Order-service exhausted its JDBC connection pool during a Black Friday traffic spike. All threads blocked waiting for a connection, causing cascading timeouts.",
+  "root_cause": "Pool size was configured at 10 connections, insufficient for peak load of ~200 concurrent requests. Combined with a slow query in OrderHistoryRepository causing connections to be held longer than usual.",
+  "resolution": {
+    "type": "script",
+    "command": "recycle_connection_pool.sh --service={{extract:service}}",
+    "notes": "Recycles pool, resets idle connections. Also check for long-running queries hogging connections."
+  },
+  "tags": ["database", "connection", "pool", "JDBC", "timeout", "ConnectionRefused"]
+}

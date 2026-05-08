@@ -1,0 +1,829 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>⚕ Project Healer</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --surface: #1e293b;
+      --surface2: #273347;
+      --border: #334155;
+      --blue: #3b82f6;
+      --blue-dim: #1d4ed8;
+      --green: #22c55e;
+      --green-dim: #166534;
+      --red: #ef4444;
+      --red-dim: #7f1d1d;
+      --yellow: #f59e0b;
+      --text: #f1f5f9;
+      --text-muted: #94a3b8;
+      --text-dim: #64748b;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    /* HEADER */
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 24px;
+      height: 60px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+      z-index: 10;
+    }
+    .logo { font-size: 20px; font-weight: 700; letter-spacing: -0.5px; color: var(--text); }
+    .logo span { color: var(--blue); }
+    .mode-controls { display: flex; gap: 8px; align-items: center; }
+    .mode-btn {
+      padding: 6px 18px; border-radius: 20px; border: 2px solid transparent;
+      font-size: 13px; font-weight: 600; cursor: pointer; transition: all 0.15s;
+      letter-spacing: 0.5px;
+    }
+    .mode-btn.ask { background: transparent; border-color: var(--green); color: var(--green); }
+    .mode-btn.ask.active { background: var(--green); color: #fff; }
+    .mode-btn.edit { background: transparent; border-color: var(--blue); color: var(--blue); }
+    .mode-btn.edit.active { background: var(--blue); color: #fff; }
+    .kill-btn {
+      padding: 7px 16px; border-radius: 8px; border: none;
+      background: var(--red-dim); color: var(--red); font-size: 13px; font-weight: 600;
+      cursor: pointer; transition: all 0.15s; letter-spacing: 0.3px;
+    }
+    .kill-btn:hover { background: var(--red); color: #fff; }
+    .mode-indicator {
+      font-size: 12px; color: var(--text-muted); padding: 4px 10px;
+      background: var(--surface2); border-radius: 6px; border: 1px solid var(--border);
+    }
+    .mode-indicator .val { font-weight: 700; }
+    .mode-indicator .val.ask { color: var(--green); }
+    .mode-indicator .val.edit { color: var(--blue); }
+    .mode-indicator .val.killed { color: var(--red); }
+
+    /* MAIN LAYOUT */
+    main {
+      display: flex;
+      flex: 1;
+      overflow: hidden;
+    }
+
+    /* LEFT PANEL */
+    .left-panel {
+      width: 35%;
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .panel-header {
+      padding: 14px 18px;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 1.2px;
+      color: var(--text-dim);
+      border-bottom: 1px solid var(--border);
+      background: var(--surface);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .pulse-dot {
+      width: 8px; height: 8px; border-radius: 50%;
+      background: var(--green); animation: pulse 2s infinite;
+    }
+    @keyframes pulse {
+      0%,100% { opacity: 1; } 50% { opacity: 0.3; }
+    }
+    .incident-feed {
+      flex: 1;
+      overflow-y: auto;
+      padding: 10px;
+    }
+    .incident-feed::-webkit-scrollbar { width: 4px; }
+    .incident-feed::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+    .incident-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+      margin-bottom: 8px;
+      cursor: pointer;
+      transition: all 0.15s;
+      position: relative;
+    }
+    .incident-card:hover { border-color: var(--blue); background: var(--surface2); }
+    .incident-card.selected { border-color: var(--blue); background: var(--surface2); box-shadow: 0 0 0 1px var(--blue); }
+    .card-top { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 6px; }
+    .inc-id { font-size: 12px; font-weight: 700; color: var(--blue); font-family: monospace; }
+    .sev-badge {
+      font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 4px;
+      background: rgba(239,68,68,0.15); color: var(--red); letter-spacing: 0.5px;
+    }
+    .sev-badge.sev1 { background: rgba(239,68,68,0.2); color: #f87171; }
+    .sev-badge.sev3 { background: rgba(245,158,11,0.15); color: var(--yellow); }
+    .inc-service { font-size: 13px; font-weight: 600; color: var(--text); margin-bottom: 3px; }
+    .inc-error { font-size: 12px; color: var(--text-muted); font-family: monospace; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .card-bottom { display: flex; justify-content: space-between; align-items: center; margin-top: 8px; }
+    .status-badge {
+      font-size: 11px; font-weight: 600; padding: 3px 9px; border-radius: 12px;
+      display: flex; align-items: center; gap: 5px;
+    }
+    .status-badge.queued { background: rgba(100,116,139,0.2); color: var(--text-dim); }
+    .status-badge.analyzing { background: rgba(59,130,246,0.15); color: var(--blue); }
+    .status-badge.complete { background: rgba(34,197,94,0.15); color: var(--green); }
+    .status-badge.error { background: rgba(239,68,68,0.15); color: var(--red); }
+    .spin { display: inline-block; animation: spin 1s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .ts { font-size: 11px; color: var(--text-dim); }
+
+    .empty-feed {
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      height: 200px; color: var(--text-dim); gap: 10px;
+    }
+    .empty-feed .icon { font-size: 40px; opacity: 0.4; }
+    .empty-feed p { font-size: 13px; }
+
+    /* RIGHT PANEL */
+    .right-panel {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .detail-view {
+      flex: 1;
+      overflow-y: auto;
+      padding: 24px;
+    }
+    .detail-view::-webkit-scrollbar { width: 4px; }
+    .detail-view::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+    .placeholder {
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      height: 100%; color: var(--text-dim); gap: 16px;
+    }
+    .placeholder .big-icon { font-size: 64px; opacity: 0.2; }
+    .placeholder h3 { font-size: 18px; color: var(--text-muted); }
+    .placeholder p { font-size: 13px; max-width: 300px; text-align: center; line-height: 1.6; }
+
+    .detail-header { margin-bottom: 24px; }
+    .detail-service { font-size: 26px; font-weight: 800; color: var(--text); margin-bottom: 6px; }
+    .detail-meta { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+    .meta-chip {
+      font-size: 12px; padding: 3px 10px; border-radius: 6px;
+      background: var(--surface2); border: 1px solid var(--border); color: var(--text-muted);
+      font-family: monospace;
+    }
+
+    .section { margin-bottom: 24px; }
+    .section-title {
+      font-size: 11px; font-weight: 700; text-transform: uppercase;
+      letter-spacing: 1.2px; color: var(--text-dim); margin-bottom: 10px;
+      display: flex; align-items: center; gap: 8px;
+    }
+    .section-title::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+
+    .rca-block {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--blue);
+      border-radius: 8px;
+      padding: 16px;
+      font-size: 14px;
+      line-height: 1.7;
+      color: var(--text-muted);
+      white-space: pre-wrap;
+    }
+
+    /* Reasoning trace */
+    .trace-list { display: flex; flex-direction: column; gap: 6px; }
+    .trace-item {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow: hidden;
+    }
+    .trace-header {
+      display: flex; align-items: center; gap: 10px;
+      padding: 10px 14px; cursor: pointer;
+      user-select: none; transition: background 0.1s;
+    }
+    .trace-header:hover { background: var(--surface2); }
+    .trace-icon { font-size: 16px; width: 20px; text-align: center; }
+    .trace-name { font-size: 13px; font-weight: 600; color: var(--text); font-family: monospace; }
+    .trace-desc { font-size: 12px; color: var(--text-muted); flex: 1; }
+    .trace-chevron { color: var(--text-dim); font-size: 12px; transition: transform 0.2s; }
+    .trace-chevron.open { transform: rotate(90deg); }
+    .trace-body {
+      display: none; padding: 10px 14px 14px;
+      border-top: 1px solid var(--border);
+      background: rgba(0,0,0,0.2);
+    }
+    .trace-body.open { display: block; }
+    .trace-body pre {
+      font-size: 11px; color: var(--text-muted); white-space: pre-wrap;
+      font-family: 'JetBrains Mono', 'Cascadia Code', monospace;
+      line-height: 1.5;
+    }
+
+    /* Resolution result */
+    .resolution-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px;
+    }
+    .resolution-row {
+      display: flex; gap: 12px; margin-bottom: 10px; align-items: flex-start;
+    }
+    .resolution-label {
+      font-size: 11px; font-weight: 700; text-transform: uppercase;
+      letter-spacing: 0.8px; color: var(--text-dim); min-width: 90px; margin-top: 2px;
+    }
+    .resolution-value {
+      font-size: 13px; color: var(--text-muted); font-family: monospace; flex: 1;
+      background: rgba(0,0,0,0.2); padding: 6px 10px; border-radius: 6px;
+    }
+    .resolution-value.success { color: var(--green); }
+    .resolution-value.fail { color: var(--red); }
+
+    .pr-btn {
+      display: inline-flex; align-items: center; gap: 8px;
+      background: var(--blue); color: #fff;
+      padding: 10px 20px; border-radius: 8px;
+      font-size: 14px; font-weight: 600;
+      text-decoration: none; transition: background 0.15s;
+      margin-top: 8px;
+    }
+    .pr-btn:hover { background: var(--blue-dim); }
+
+    /* Audit table */
+    .audit-table {
+      width: 100%; border-collapse: collapse; font-size: 12px;
+    }
+    .audit-table th {
+      text-align: left; padding: 8px 10px;
+      color: var(--text-dim); font-weight: 600;
+      border-bottom: 1px solid var(--border);
+      font-size: 11px; text-transform: uppercase; letter-spacing: 0.8px;
+    }
+    .audit-table td {
+      padding: 8px 10px; border-bottom: 1px solid rgba(51,65,85,0.4);
+      color: var(--text-muted); font-family: monospace;
+    }
+    .audit-table tr:last-child td { border-bottom: none; }
+    .audit-table tr:hover td { background: var(--surface2); }
+    .success-cell { color: var(--green); }
+    .fail-cell { color: var(--red); }
+
+    /* BOTTOM BAR */
+    .bottom-bar {
+      display: flex;
+      gap: 12px;
+      padding: 14px 20px;
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      flex-shrink: 0;
+      align-items: center;
+    }
+    .fire-btn {
+      flex: 1;
+      padding: 12px 20px;
+      border: none; border-radius: 10px;
+      font-size: 14px; font-weight: 700;
+      cursor: pointer; transition: all 0.15s;
+      display: flex; align-items: center; justify-content: center; gap: 10px;
+      letter-spacing: 0.3px;
+    }
+    .fire-btn.billing {
+      background: rgba(239,68,68,0.12);
+      border: 1.5px solid rgba(239,68,68,0.4);
+      color: #f87171;
+    }
+    .fire-btn.billing:hover {
+      background: rgba(239,68,68,0.22);
+      border-color: var(--red);
+    }
+    .fire-btn.npe {
+      background: rgba(245,158,11,0.12);
+      border: 1.5px solid rgba(245,158,11,0.4);
+      color: var(--yellow);
+    }
+    .fire-btn.npe:hover {
+      background: rgba(245,158,11,0.22);
+      border-color: var(--yellow);
+    }
+    .fire-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .fire-btn .sub { font-size: 11px; font-weight: 400; color: inherit; opacity: 0.7; }
+
+    /* Toast */
+    .toast-container { position: fixed; bottom: 80px; right: 20px; z-index: 100; display: flex; flex-direction: column; gap: 8px; }
+    .toast {
+      background: var(--surface2); border: 1px solid var(--border);
+      border-radius: 8px; padding: 12px 16px;
+      font-size: 13px; color: var(--text);
+      animation: slideIn 0.2s ease;
+      max-width: 320px;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.4);
+    }
+    .toast.success { border-left: 3px solid var(--green); }
+    .toast.error { border-left: 3px solid var(--red); }
+    .toast.info { border-left: 3px solid var(--blue); }
+    @keyframes slideIn { from { transform: translateX(40px); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+
+    .loading-bar {
+      height: 2px; background: var(--blue);
+      animation: loading 1.5s ease-in-out infinite;
+      border-radius: 1px;
+    }
+    @keyframes loading { 0% { width: 0%; margin-left: 0; } 50% { width: 60%; margin-left: 20%; } 100% { width: 0%; margin-left: 100%; } }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="logo">⚕ Project <span>Healer</span></div>
+  <div class="mode-controls">
+    <button class="mode-btn ask active" id="btn-ask" onclick="setMode('ASK')">ASK</button>
+    <button class="mode-btn edit" id="btn-edit" onclick="setMode('EDIT')">EDIT</button>
+    <div class="mode-indicator">Mode: <span class="val ask" id="mode-val">ASK</span></div>
+  </div>
+  <button class="kill-btn" onclick="killSwitch()">🛑 Kill Switch</button>
+</header>
+
+<main>
+  <div class="left-panel">
+    <div class="panel-header">
+      Incident Feed
+      <div class="pulse-dot" id="pulse"></div>
+    </div>
+    <div class="incident-feed" id="incident-feed">
+      <div class="empty-feed" id="empty-state">
+        <div class="icon">📡</div>
+        <p>No incidents yet. Fire a scenario below.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="right-panel">
+    <div class="panel-header">
+      Incident Detail
+    </div>
+    <div class="detail-view" id="detail-view">
+      <div class="placeholder">
+        <div class="big-icon">⚕</div>
+        <h3>Healer Standing By</h3>
+        <p>Select an incident from the feed, or fire a scenario to watch the system respond in real time.</p>
+      </div>
+    </div>
+  </div>
+</main>
+
+<div class="bottom-bar">
+  <button class="fire-btn billing" onclick="fireScenario('billing')">
+    <span>🔴</span>
+    <div>
+      <div>Fire UC-A: Billing Failure</div>
+      <div class="sub">billing-service · SEV-2 · Expired charge end date</div>
+    </div>
+  </button>
+  <button class="fire-btn npe" onclick="fireScenario('npe')">
+    <span>🔴</span>
+    <div>
+      <div>Fire UC-B: NullPointerException</div>
+      <div class="sub">order-service · SEV-2 · NPE at OrderService.java:142</div>
+    </div>
+  </button>
+</div>
+
+<div class="toast-container" id="toast-container"></div>
+
+<script>
+const API = 'http://localhost:8000';
+let incidents = {};
+let selectedId = null;
+let refreshTimer = null;
+
+const UC_A = {
+  incident_id: "INC-DEMO-001",
+  service: "billing-service",
+  environment: "staging",
+  severity: "SEV-2",
+  error_type: "billing_failure",
+  message: "Charge end date expired: subscription SUB-8821 charge not applied. charge.end_date=2024-01-01 is in the past.",
+  signals: ["billing_failure", "charge.end_date", "subscription_id", "charge not applied"],
+  subscription_id: "SUB-8821",
+  timestamp: new Date().toISOString()
+};
+
+const UC_B = {
+  incident_id: "INC-DEMO-002",
+  service: "order-service",
+  environment: "staging",
+  severity: "SEV-2",
+  error_type: "NullPointerException",
+  message: "java.lang.NullPointerException at com.example.OrderService.processOrder(OrderService.java:142)",
+  stack_trace: "java.lang.NullPointerException\n  at com.example.OrderService.processOrder(OrderService.java:142)\n  at com.example.OrderController.createOrder(OrderController.java:67)\n  at sun.reflect.NativeMethodAccessorImpl.invoke0(Native Method)",
+  repository: "abhichou4/healer-demo-app",
+  timestamp: new Date().toISOString()
+};
+
+function toast(msg, type = 'info', duration = 4000) {
+  const c = document.getElementById('toast-container');
+  const t = document.createElement('div');
+  t.className = `toast ${type}`;
+  t.textContent = msg;
+  c.appendChild(t);
+  setTimeout(() => t.remove(), duration);
+}
+
+async function setMode(mode) {
+  try {
+    const r = await fetch(`${API}/mode`, {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ mode })
+    });
+    const d = await r.json();
+    updateModeUI(d.mode);
+    toast(`Mode set to ${d.mode}`, 'success');
+  } catch(e) {
+    toast('Could not connect to Healer API. Is it running?', 'error');
+  }
+}
+
+async function killSwitch() {
+  if (!confirm('Activate kill switch? This will suspend all autonomous actions.')) return;
+  try {
+    const r = await fetch(`${API}/kill-switch`, { method: 'POST' });
+    const d = await r.json();
+    updateModeUI(d.mode);
+    toast('🛑 Kill switch activated — all actions suspended', 'error', 6000);
+  } catch(e) {
+    toast('API unreachable', 'error');
+  }
+}
+
+function updateModeUI(mode) {
+  const val = document.getElementById('mode-val');
+  val.textContent = mode;
+  val.className = `val ${mode.toLowerCase()}`;
+  document.getElementById('btn-ask').classList.toggle('active', mode === 'ASK');
+  document.getElementById('btn-edit').classList.toggle('active', mode === 'EDIT');
+}
+
+async function fireScenario(type) {
+  const payload = type === 'billing' ? UC_A : UC_B;
+  // Reset timestamp
+  payload.timestamp = new Date().toISOString();
+  
+  try {
+    const r = await fetch(`${API}/incident`, {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify(payload)
+    });
+    const d = await r.json();
+    toast(`🚨 Incident ${d.incident_id} queued (${d.mode} mode)`, 'info');
+    // Kick off refresh immediately
+    refreshIncidents();
+  } catch(e) {
+    toast('Could not reach Healer API — is the server running? Start with: uvicorn api.main:app --reload', 'error', 8000);
+  }
+}
+
+function getStatusBadge(status) {
+  const map = {
+    queued: '⏳ Queued',
+    analyzing: '<span class="spin">⟳</span> Analyzing',
+    complete: '✅ Resolved',
+    error: '❌ Error'
+  };
+  return map[status] || status;
+}
+
+function getToolIcon(toolName) {
+  if (!toolName) return '📝';
+  if (toolName.includes('search')) return '🔍';
+  if (toolName.includes('execute') || toolName.includes('resolution')) return '⚡';
+  if (toolName.includes('pull_request') || toolName.includes('pr')) return '🔧';
+  if (toolName.includes('route')) return '→';
+  if (toolName.includes('loop') || toolName.includes('check')) return '🛡';
+  if (toolName.includes('notify')) return '📣';
+  if (toolName.includes('file') || toolName.includes('code') || toolName.includes('contents')) return '📂';
+  return '📝';
+}
+
+function getToolDesc(toolName, input) {
+  if (!toolName) return '';
+  if (toolName === 'search_knowledge') return `Query: "${(input?.query || '').slice(0, 60)}"`;
+  if (toolName === 'route_to_resolver') return `→ Resolver: ${input?.matched_incident_id || ''}`;
+  if (toolName === 'route_to_bug_fixer') return `→ Bug Fixer: ${input?.repository || ''}`;
+  if (toolName === 'execute_resolution') return `Execute: ${input?.resolution?.type || 'action'}`;
+  if (toolName === 'get_incident_details') return `Fetching: ${input?.incident_id || ''}`;
+  if (toolName === 'check_loop_status') return `Loop guard: ${input?.service || ''} / ${input?.error_type || ''}`;
+  if (toolName === 'send_notification') return `Notify: ${(input?.message || '').slice(0, 50)}`;
+  if (toolName === 'get_file_at_line') return `${input?.path || ''} : ${input?.line || ''}`;
+  if (toolName === 'get_file_contents') return input?.path || '';
+  if (toolName === 'search_code') return `Search: ${input?.query || ''}`;
+  if (toolName === 'create_pull_request') return `Fix: ${input?.explanation || ''}`;
+  return JSON.stringify(input || {}).slice(0, 80);
+}
+
+function renderDetail(id) {
+  const data = incidents[id];
+  if (!data) return;
+  
+  const inc = data.incident || {};
+  const result = data.result || {};
+  const status = data.status;
+  const audit_trail = data.audit_trail || [];
+  
+  // Gather reasoning trace across agents
+  let allTrace = [];
+  if (result.reasoning_trace) allTrace = allTrace.concat(result.reasoning_trace.map(t => ({...t, _agent: 'orchestrator'})));
+  // Sub-agent results may be nested in reasoning_trace result strings
+  // Try to parse sub-agent results from tool outputs
+  for (const step of result.reasoning_trace || []) {
+    try {
+      const nested = JSON.parse(step.result);
+      if (nested.reasoning_trace) {
+        allTrace = allTrace.concat(nested.reasoning_trace.map(t => ({...t, _agent: nested.agent || 'sub-agent'})));
+      }
+    } catch {}
+  }
+
+  // PR info
+  let prUrl = null;
+  if (result.pr?.pr_url) prUrl = result.pr.pr_url;
+  for (const step of result.reasoning_trace || []) {
+    try {
+      const nested = JSON.parse(step.result);
+      if (nested.pr?.pr_url) prUrl = nested.pr.pr_url;
+      if (nested.agent === 'bug_fixer' && nested.pr) prUrl = nested.pr.pr_url || prUrl;
+    } catch {}
+  }
+
+  // Resolution result
+  let resolutionData = null;
+  for (const step of allTrace) {
+    try {
+      const r = typeof step.result === 'string' ? JSON.parse(step.result) : step.result;
+      if (step.tool === 'execute_resolution' && r.output) resolutionData = r;
+      if (step.tool === 'route_to_resolver') {
+        const rr = JSON.parse(step.result || '{}');
+        if (rr.result?.output) resolutionData = rr.result;
+      }
+    } catch {}
+  }
+
+  let html = `
+    <div class="detail-header">
+      <div class="detail-service">${inc.service || 'Unknown Service'}</div>
+      <div class="detail-meta">
+        <span class="meta-chip">${inc.incident_id || id}</span>
+        <span class="meta-chip">${inc.error_type || ''}</span>
+        <span class="meta-chip">${inc.environment || 'unknown'}</span>
+        <span class="status-badge ${status}">${getStatusBadge(status)}</span>
+      </div>
+    </div>
+  `;
+
+  if (status === 'analyzing') {
+    html += `<div style="margin-bottom:20px"><div class="loading-bar"></div><p style="font-size:12px;color:var(--text-dim);margin-top:8px">Healer is analyzing this incident…</p></div>`;
+  }
+
+  if (result.summary) {
+    html += `
+      <div class="section">
+        <div class="section-title">Root Cause Analysis & Summary</div>
+        <div class="rca-block">${escHtml(result.summary)}</div>
+      </div>
+    `;
+  }
+
+  if (allTrace.length > 0) {
+    html += `<div class="section"><div class="section-title">Reasoning Trace (${allTrace.length} steps)</div><div class="trace-list">`;
+    allTrace.forEach((step, i) => {
+      const icon = getToolIcon(step.tool);
+      const desc = getToolDesc(step.tool, step.input);
+      const inputStr = JSON.stringify(step.input || {}, null, 2);
+      const resultStr = typeof step.result === 'string' ? step.result : JSON.stringify(step.result, null, 2);
+      const agentTag = step._agent ? `<span style="font-size:10px;color:var(--text-dim);margin-left:auto;padding-right:8px">${step._agent}</span>` : '';
+      html += `
+        <div class="trace-item">
+          <div class="trace-header" onclick="toggleTrace(this)">
+            <span class="trace-icon">${icon}</span>
+            <span class="trace-name">${step.tool || 'unknown'}</span>
+            <span class="trace-desc">${escHtml(desc)}</span>
+            ${agentTag}
+            <span class="trace-chevron">▶</span>
+          </div>
+          <div class="trace-body">
+            <pre><strong>INPUT:</strong>\n${escHtml(inputStr)}\n\n<strong>RESULT (truncated):</strong>\n${escHtml(resultStr.slice(0, 500))}</pre>
+          </div>
+        </div>
+      `;
+    });
+    html += `</div></div>`;
+  }
+
+  // Resolution / PR result
+  if (resolutionData) {
+    html += `
+      <div class="section">
+        <div class="section-title">Resolution Executed</div>
+        <div class="resolution-card">
+          <div class="resolution-row">
+            <div class="resolution-label">Status</div>
+            <div class="resolution-value ${resolutionData.success ? 'success' : 'fail'}">${resolutionData.success ? '✓ Success' : '✗ Failed'}</div>
+          </div>
+          <div class="resolution-row">
+            <div class="resolution-label">Output</div>
+            <div class="resolution-value">${escHtml(String(resolutionData.output || ''))}</div>
+          </div>
+          ${resolutionData.verification ? `
+          <div class="resolution-row">
+            <div class="resolution-label">Verification</div>
+            <div class="resolution-value ${String(resolutionData.verification).startsWith('✓') ? 'success' : ''}">${escHtml(String(resolutionData.verification))}</div>
+          </div>` : ''}
+        </div>
+      </div>
+    `;
+  }
+
+  if (prUrl) {
+    html += `
+      <div class="section">
+        <div class="section-title">Pull Request Created</div>
+        <div style="padding: 4px 0;">
+          <a href="${prUrl}" target="_blank" class="pr-btn">🔧 View Pull Request → <span style="font-size:11px;opacity:0.7">${prUrl.replace('https://github.com/', '')}</span></a>
+          <p style="font-size:12px;color:var(--text-dim);margin-top:10px">Automated fix committed to a new branch. Human review required before merge.</p>
+        </div>
+      </div>
+    `;
+  }
+
+  if (audit_trail.length > 0) {
+    html += `
+      <div class="section">
+        <div class="section-title">Audit Trail (${audit_trail.length} entries)</div>
+        <table class="audit-table">
+          <thead>
+            <tr>
+              <th>Time</th><th>Agent</th><th>Action</th><th>Mode</th><th>ms</th><th>OK</th>
+            </tr>
+          </thead>
+          <tbody>
+    `;
+    audit_trail.forEach(row => {
+      const ts = row.timestamp ? row.timestamp.split('T')[1]?.slice(0,8) : '';
+      html += `
+        <tr>
+          <td>${ts}</td>
+          <td>${row.agent || ''}</td>
+          <td>${row.action || ''}</td>
+          <td>${row.mode || ''}</td>
+          <td>${row.duration_ms || 0}</td>
+          <td class="${row.success ? 'success-cell' : 'fail-cell'}">${row.success ? '✓' : '✗'}</td>
+        </tr>
+      `;
+    });
+    html += `</tbody></table></div>`;
+  }
+
+  document.getElementById('detail-view').innerHTML = html;
+}
+
+function toggleTrace(header) {
+  const body = header.nextElementSibling;
+  const chevron = header.querySelector('.trace-chevron');
+  body.classList.toggle('open');
+  chevron.classList.toggle('open');
+}
+
+function escHtml(str) {
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function renderFeed() {
+  const feed = document.getElementById('incident-feed');
+  const empty = document.getElementById('empty-state');
+  const keys = Object.keys(incidents);
+  
+  if (keys.length === 0) {
+    if (!empty) {
+      feed.innerHTML = '<div class="empty-feed" id="empty-state"><div class="icon">📡</div><p>No incidents yet. Fire a scenario below.</p></div>';
+    }
+    return;
+  }
+  
+  feed.innerHTML = '';
+  
+  // Sort by most recent first
+  const sorted = keys.sort((a, b) => {
+    const ta = incidents[b]?.incident?.timestamp || '';
+    const tb = incidents[a]?.incident?.timestamp || '';
+    return ta.localeCompare(tb);
+  });
+  
+  sorted.forEach(id => {
+    const data = incidents[id];
+    const inc = data.incident || {};
+    const status = data.status;
+    const div = document.createElement('div');
+    div.className = `incident-card${id === selectedId ? ' selected' : ''}`;
+    div.onclick = () => selectIncident(id);
+    
+    const sevClass = inc.severity === 'SEV-1' ? 'sev1' : inc.severity === 'SEV-3' ? 'sev3' : '';
+    const ts = inc.timestamp ? new Date(inc.timestamp).toLocaleTimeString() : '';
+    
+    div.innerHTML = `
+      <div class="card-top">
+        <span class="inc-id">${id}</span>
+        <span class="sev-badge ${sevClass}">${inc.severity || 'SEV-2'}</span>
+      </div>
+      <div class="inc-service">${inc.service || 'Unknown'}</div>
+      <div class="inc-error">${inc.error_type || ''}</div>
+      <div class="card-bottom">
+        <span class="status-badge ${status}">${getStatusBadge(status)}</span>
+        <span class="ts">${ts}</span>
+      </div>
+    `;
+    feed.appendChild(div);
+  });
+}
+
+async function selectIncident(id) {
+  selectedId = id;
+  renderFeed();
+  // Fetch full detail
+  try {
+    const r = await fetch(`${API}/incidents/${id}`);
+    const d = await r.json();
+    incidents[id] = d;
+    renderDetail(id);
+  } catch(e) {
+    renderDetail(id);
+  }
+}
+
+async function refreshIncidents() {
+  try {
+    const r = await fetch(`${API}/incidents`);
+    const list = await r.json();
+    list.forEach(inc => {
+      if (!incidents[inc.incident_id]) {
+        incidents[inc.incident_id] = inc;
+      } else {
+        // Update status fields
+        incidents[inc.incident_id] = { ...incidents[inc.incident_id], ...inc };
+      }
+    });
+    renderFeed();
+    
+    // If selected incident is analyzing, refresh its detail
+    if (selectedId && incidents[selectedId]?.status === 'analyzing') {
+      try {
+        const dr = await fetch(`${API}/incidents/${selectedId}`);
+        const dd = await dr.json();
+        incidents[selectedId] = dd;
+        renderDetail(selectedId);
+      } catch {}
+    }
+    
+    // Refresh current detail if it just completed
+    if (selectedId) {
+      renderDetail(selectedId);
+    }
+
+    // Update mode indicator
+    const mr = await fetch(`${API}/mode`);
+    const md = await mr.json();
+    updateModeUI(md.mode);
+  } catch(e) {
+    // API not reachable, silently skip
+  }
+}
+
+// Start refresh loop
+refreshIncidents();
+refreshTimer = setInterval(refreshIncidents, 3000);
+</script>
+</body>
+</html>

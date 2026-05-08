@@ -1,0 +1,25 @@
+{
+  "incident_id": "INC-2024-083",
+  "title": "Billing failure due to expired charge end date",
+  "date": "2024-11-14",
+  "service": "billing-service",
+  "error_signals": ["billing_failure", "charge.end_date", "subscription_id", "charge not applied", "end date expired"],
+  "description": "Subscription charges fail when the charge end_date field is set to a past date. The billing processor skips any charge where end_date < current_date, causing silent billing failures for affected subscriptions.",
+  "root_cause": "A migration script incorrectly set charge end_dates to 2024-01-01 for a cohort of subscriptions created in Q3 2024. The billing engine silently skips expired charges rather than raising an alert.",
+  "resolution": {
+    "type": "api_call",
+    "method": "POST",
+    "endpoint": "/internal/billing/fix-charge-end-date",
+    "params": {
+      "subscription_id": "{{extract:subscription_id}}",
+      "extend_months": 12
+    },
+    "verification": {
+      "method": "GET",
+      "endpoint": "/internal/billing/charge-status/{{extract:subscription_id}}",
+      "expect_field": "status",
+      "expect_value": "active"
+    }
+  },
+  "tags": ["billing", "charge", "subscription", "end_date", "migration"]
+}

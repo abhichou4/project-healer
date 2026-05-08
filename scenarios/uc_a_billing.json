@@ -1,0 +1,11 @@
+{
+  "incident_id": "INC-DEMO-001",
+  "service": "billing-service",
+  "environment": "staging",
+  "severity": "SEV-2",
+  "error_type": "billing_failure",
+  "message": "Charge end date expired: subscription SUB-8821 charge not applied. charge.end_date=2024-01-01 is in the past.",
+  "signals": ["billing_failure", "charge.end_date", "subscription_id", "charge not applied"],
+  "subscription_id": "SUB-8821",
+  "timestamp": "2026-05-08T14:30:00Z"
+}
